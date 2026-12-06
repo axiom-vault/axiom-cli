@@ -1212,7 +1212,9 @@ mod tests {
             let entry = make_entry(&root, "file.txt", false);
 
             // Replace the file with a different file (same name, different inode).
-            std::fs::remove_file(&path).unwrap();
+            // Keep the original alive under another name so its inode number
+            // cannot be reused for the replacement.
+            std::fs::rename(&path, root.join("file.txt.orig")).unwrap();
             std::fs::write(&path, b"replacement").unwrap();
 
             let root_dir = open_dir_nofollow(&root).unwrap();
@@ -1241,7 +1243,9 @@ mod tests {
             let root_dir = open_dir_nofollow(&root).unwrap();
 
             // Replace the directory with a different directory (same name, different inode).
-            std::fs::remove_dir_all(&sub).unwrap();
+            // Keep the original alive under another name so its inode number
+            // cannot be reused for the replacement.
+            std::fs::rename(&sub, root.join("sub.orig")).unwrap();
             std::fs::create_dir_all(&sub).unwrap();
             std::fs::write(sub.join("other.txt"), b"y").unwrap();
 
