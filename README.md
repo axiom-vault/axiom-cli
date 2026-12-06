@@ -77,7 +77,7 @@ axiom hardware-key status --path ~/my-vault
 axiom hardware-key test --path ~/my-vault
 axiom hardware-key open --path ~/my-vault
 
-# Mount as a filesystem (when built with --features fuse)
+# Mount as a filesystem (Linux release binaries, or a source build with --features fuse)
 mkdir -p ~/my-vault-mount
 axiom mount fuse --path ~/my-vault ~/my-vault-mount
 ```
