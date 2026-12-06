@@ -1,5 +1,5 @@
-//! `axiom mount webdav` must stop cleanly on SIGTERM and SIGHUP, as a service
-//! manager sends them. Uses a synthetic throwaway vault created through the
+//! `axiom mount webdav` must stop cleanly on SIGTERM, SIGHUP and SIGINT, as a
+//! service manager or Ctrl+C sends them. Uses a synthetic throwaway vault created through the
 //! core API.
 #![cfg(unix)]
 
@@ -68,6 +68,13 @@ fn stops_cleanly_on(signal: &str) {
         );
     }
 
+    // The line is printed before the listener is bound; wait until it serves.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(Instant::now() < deadline, "WebDAV server never listened");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
     let killed = Command::new("kill")
         .args([&format!("-{signal}"), &child.id().to_string()])
         .status()
@@ -101,4 +108,9 @@ fn mount_webdav_stops_cleanly_on_sigterm() {
 #[test]
 fn mount_webdav_stops_cleanly_on_sighup() {
     stops_cleanly_on("HUP");
+}
+
+#[test]
+fn mount_webdav_stops_cleanly_on_sigint() {
+    stops_cleanly_on("INT");
 }
