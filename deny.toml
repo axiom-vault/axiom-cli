@@ -19,6 +19,9 @@ ignore = [
     # instant -- unmaintained, pulled in transitively via reed-solomon-erasure → parking_lot 0.11.
     # reed-solomon-erasure pins an old parking_lot; no alternative available yet.
     { id = "RUSTSEC-2024-0384", reason = "transitive dep via reed-solomon-erasure; no update available" },
+    # chrono -- unmaintained notice, not a vulnerability. Used for timestamps throughout
+    # axiom-core and by oauth2; no fixed version exists. Remove once core migrates off chrono.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained notice only; used across axiom-core and oauth2, no upgrade available" },
 ]
 
 # ============================================================================
