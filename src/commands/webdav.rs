@@ -59,6 +59,31 @@ pub(crate) async fn cmd_webdav(path: &Path, port: u16) -> Result<()> {
     let server = axiomvault_webdav::WebDavServer::new(session, config);
     let url = server.url();
 
+    // Install the handlers before announcing the server, so a signal sent as
+    // soon as the address is printed is not lost.
+    #[cfg(unix)]
+    let (mut sigint, mut sigterm, mut sighup) = {
+        use tokio::signal::unix::{signal, SignalKind};
+        (
+            signal(SignalKind::interrupt()).context("Failed to install SIGINT handler")?,
+            signal(SignalKind::terminate()).context("Failed to install SIGTERM handler")?,
+            signal(SignalKind::hangup()).context("Failed to install SIGHUP handler")?,
+        )
+    };
+    let stop = async {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = sigint.recv() => {}
+            _ = sigterm.recv() => {}
+            _ = sighup.recv() => {}
+        }
+        #[cfg(not(unix))]
+        tokio::signal::ctrl_c()
+            .await
+            .context("Failed to wait for Ctrl+C")?;
+        anyhow::Ok(())
+    };
+
     println!("WebDAV server running at {}/", url);
     let credential = server.credential();
     eprintln!(
@@ -67,10 +92,16 @@ pub(crate) async fn cmd_webdav(path: &Path, port: u16) -> Result<()> {
     );
     println!("Press Ctrl+C to stop.");
 
-    server
-        .start()
-        .await
-        .map_err(|e| anyhow::anyhow!("WebDAV server error: {}", e))
+    // Returning drops the server and, as the runtime shuts down, its
+    // connections, which releases the vault session before the process exits.
+    tokio::select! {
+        res = server.start() => res.map_err(|e| anyhow::anyhow!("WebDAV server error: {}", e)),
+        res = stop => {
+            res?;
+            println!("Stopping WebDAV server");
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
