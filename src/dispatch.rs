@@ -15,6 +15,7 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<()> {
                 path,
                 strength,
                 recovery_out,
+                new_password_fd: _,
             } => commands::vault::cmd_create(&name, &path, strength, recovery_out.as_deref()).await,
             VaultCommands::Open { path } => commands::vault::cmd_open(&path).await,
             VaultCommands::Info { path } => commands::vault::cmd_info(&path).await,
@@ -47,9 +48,10 @@ pub(crate) async fn dispatch(cli: Cli) -> Result<()> {
             }
         },
         Commands::Password { command } => match command {
-            PasswordCommands::Change { path } => {
-                commands::recovery::cmd_change_password(&path).await
-            }
+            PasswordCommands::Change {
+                path,
+                new_password_fd: _,
+            } => commands::recovery::cmd_change_password(&path).await,
             PasswordCommands::Reset { path } => commands::recovery::cmd_reset_password(&path).await,
         },
         Commands::Recovery { command } => match command {

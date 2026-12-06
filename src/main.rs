@@ -29,6 +29,9 @@ fn main() -> Result<()> {
     if let Some(path) = &cli.password_file {
         password::set_password_file(path.clone());
     }
+    // Read before the runtime or any child process exists, so the descriptors
+    // are closed again before anything else could inherit them.
+    password::read_fd_passwords(cli.password_fd, new_password_fd(&cli.command))?;
     #[cfg(feature = "fuse")]
     let gui_mount = matches!(
         &cli.command,
@@ -100,11 +103,32 @@ fn legacy_config_guidance(error: anyhow::Error) -> anyhow::Error {
     }
 }
 
-/// The arguments after `axiom agent`. Refuses `--password-file`: the agent
-/// takes the vault password only from the terminal.
+/// The `--new-password-fd` value of the two commands that accept it.
+fn new_password_fd(command: &Commands) -> Option<i32> {
+    match command {
+        Commands::Vault {
+            command: cli::VaultCommands::Create {
+                new_password_fd, ..
+            },
+        }
+        | Commands::Password {
+            command:
+                cli::PasswordCommands::Change {
+                    new_password_fd, ..
+                },
+        } => *new_password_fd,
+        _ => None,
+    }
+}
+
+/// The arguments after `axiom agent`. Refuses `--password-file` and
+/// `--password-fd`: the agent takes the vault password only from the terminal.
 fn agent_args(cli: Cli) -> Result<Vec<OsString>> {
     if cli.password_file.is_some() {
         bail!("`axiom agent` reads the password only from the terminal; --password-file is not accepted");
+    }
+    if cli.password_fd.is_some() {
+        bail!("`axiom agent` reads the password only from the terminal; --password-fd is not accepted");
     }
     match cli.command {
         Commands::Agent { args } => Ok(args),
@@ -133,6 +157,11 @@ mod tests {
             .expect("should parse");
         let err = agent_args(cli).unwrap_err();
         assert!(err.to_string().contains("--password-file"), "{err}");
+
+        let cli = Cli::try_parse_from(["axiom", "--password-fd", "0", "agent", "unlock"])
+            .expect("should parse");
+        let err = agent_args(cli).unwrap_err();
+        assert!(err.to_string().contains("--password-fd"), "{err}");
 
         let cli = Cli::try_parse_from(["axiom", "agent", "unlock"]).expect("should parse");
         assert_eq!(agent_args(cli).unwrap(), ["unlock"]);
