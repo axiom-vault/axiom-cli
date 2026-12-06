@@ -134,17 +134,16 @@ fn read_password_fd(fd: i32, flag: &str) -> Result<Zeroizing<Vec<u8>>> {
     if fd == 1 || fd == 2 {
         anyhow::bail!("{flag} {fd}: standard output and standard error cannot supply a password");
     }
-    if std::fs::metadata(format!("/dev/fd/{fd}")).is_err() {
-        anyhow::bail!("{flag} {fd} is not an open file descriptor");
-    }
-    // SAFETY: the descriptor is open (checked above) and the caller named it
-    // as the password source. Nothing else in this process uses it: this runs
-    // at startup, and descriptors 1 and 2 are refused.
+    // SAFETY: the caller named this descriptor as the password source, and
+    // nothing else in this process uses it: this runs at startup, and
+    // descriptors 1 and 2 are refused. If it is not open, the file is
+    // forgotten below instead of closed.
     let file = unsafe { std::fs::File::from_raw_fd(fd) };
+    let Ok(metadata) = file.metadata() else {
+        std::mem::forget(file);
+        anyhow::bail!("{flag} {fd} is not an open file descriptor");
+    };
     let password = (|| {
-        let metadata = file
-            .metadata()
-            .with_context(|| format!("Failed to inspect {flag} {fd}"))?;
         if file.is_terminal() {
             anyhow::bail!("{flag} {fd} is a terminal. Omit the flag to be prompted without echo.");
         }
