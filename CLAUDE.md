@@ -11,8 +11,8 @@
 - Keep argument parsing in `src/cli.rs`, routing in `src/dispatch.rs`, and command behavior in `src/commands/`; this is the existing command structure.
 - Dispatch `axiom agent` before creating the CLI Tokio runtime/tracing subscriber (`src/main.rs`): the embedded agent creates its own.
 - Password environment variables are intentionally ignored. Existing-vault `--password-file` accepts owner-only regular files and raw bytes, stripping one final newline; keep this boundary instead of introducing environment or UTF-8-only password paths (`src/password.rs`).
-- New passwords still require a terminal prompt. Synthetic scripted creation uses a new `--recovery-out` path so recovery words do not enter redirected output; do not weaken the stdout/overwrite checks.
-- `axiom agent` refuses `--password-file`; a human unlocks it from a terminal. The daemon/MCP policy is not isolation from other processes running as the same user (README).
+- `--password-fd` (existing vault, global) and `--new-password-fd` (`vault create` and `password change` only) read a password from an inherited descriptor at startup in `main`, before the runtime or any child exists, with the same byte rules as the password file. All other new passwords (cloud create, `password reset`) still require a terminal prompt. Synthetic scripted creation uses a new `--recovery-out` path so recovery words do not enter redirected output; do not weaken the stdout/overwrite checks.
+- `axiom agent` refuses `--password-file` and `--password-fd`; a human unlocks it from a terminal. The daemon/MCP policy is not isolation from other processes running as the same user (README).
 - Keep OAuth tokens in local private files and pass credential references in vault configuration; do not serialize access/refresh tokens or client secrets into `vault.config` (`gdrive.rs`, `dropbox.rs`).
 
 ## Validation

@@ -2,13 +2,25 @@ use crate::cli::KdfStrength;
 use anyhow::{Context, Result};
 use axiomvault_crypto::KdfParams;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use zeroize::{Zeroize, Zeroizing};
 
 const MIN_PASSWORD_LENGTH: usize = 8;
 
 /// Set once from the global `--password-file` flag.
 static PASSWORD_FILE: OnceLock<PathBuf> = OnceLock::new();
+
+/// A password read at startup from a descriptor, handed out once so that its
+/// consumer owns and zeroizes it.
+type FdPassword = OnceLock<Mutex<Option<Zeroizing<Vec<u8>>>>>;
+
+/// Set when `--password-fd` was given.
+static FD_PASSWORD: FdPassword = OnceLock::new();
+/// Set when `--new-password-fd` was given.
+static FD_NEW_PASSWORD: FdPassword = OnceLock::new();
+
+/// Upper bound for a password read from a descriptor; more is an error.
+const MAX_FD_PASSWORD_LEN: usize = 64 * 1024;
 
 /// Record the `--password-file` path for [`vault_password`].
 pub(crate) fn set_password_file(path: PathBuf) {
@@ -35,20 +47,128 @@ pub(crate) fn validate_password_strength(password: &[u8]) -> Result<()> {
 pub(crate) fn prompt_password(prompt: &str) -> Result<Zeroizing<Vec<u8>>> {
     let mut password = rpassword::prompt_password(prompt).context(
         "Failed to read password from the terminal. Run the command interactively; \
-         --password-file covers only the password that opens an existing vault",
+         --password-file and --password-fd cover only the password that opens an existing vault",
     )?;
     let bytes = Zeroizing::new(password.as_bytes().to_vec());
     password.zeroize();
     Ok(bytes)
 }
 
-/// The password that opens an existing vault: read from `--password-file`
-/// when it was given, otherwise prompted. New passwords never come from here.
+/// Take a password that was read from a descriptor. `None` when the flag was
+/// not given.
+fn take_fd_password(slot: &FdPassword, flag: &str) -> Option<Result<Zeroizing<Vec<u8>>>> {
+    let slot = slot.get()?;
+    let password = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+    Some(password.with_context(|| format!("{flag} supplies its password only once")))
+}
+
+/// The password that opens an existing vault: taken from `--password-fd` or
+/// read from `--password-file` when one was given, otherwise prompted. New
+/// passwords never come from here.
 pub(crate) fn vault_password(prompt: &str) -> Result<Zeroizing<Vec<u8>>> {
+    if let Some(password) = take_fd_password(&FD_PASSWORD, "--password-fd") {
+        return password;
+    }
     match PASSWORD_FILE.get() {
         Some(path) => read_password_file(path),
         None => prompt_password(prompt),
     }
+}
+
+/// The new password for `vault create` and `password change`: taken from
+/// `--new-password-fd` when it was given, otherwise prompted twice. There is no
+/// confirmation for a descriptor; the caller still checks the strength.
+pub(crate) fn new_password(
+    prompt: &str,
+    confirm_prompt: &str,
+    mismatch: &str,
+) -> Result<Zeroizing<Vec<u8>>> {
+    if let Some(password) = take_fd_password(&FD_NEW_PASSWORD, "--new-password-fd") {
+        return password;
+    }
+    let password = prompt_password(prompt)?;
+    if password != prompt_password(confirm_prompt)? {
+        anyhow::bail!("{mismatch}");
+    }
+    Ok(password)
+}
+
+/// Read the passwords for `--password-fd` and `--new-password-fd`. Call once
+/// at startup, before the process opens anything or starts a child: each
+/// descriptor is read to the end and closed here.
+#[cfg(unix)]
+pub(crate) fn read_fd_passwords(existing: Option<i32>, new: Option<i32>) -> Result<()> {
+    if existing.is_some() && existing == new {
+        anyhow::bail!("--password-fd and --new-password-fd must name different descriptors");
+    }
+    if let Some(fd) = existing {
+        let password = read_password_fd(fd, "--password-fd")?;
+        let _ = FD_PASSWORD.set(Mutex::new(Some(password)));
+    }
+    if let Some(fd) = new {
+        let password = read_password_fd(fd, "--new-password-fd")?;
+        let _ = FD_NEW_PASSWORD.set(Mutex::new(Some(password)));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn read_fd_passwords(existing: Option<i32>, new: Option<i32>) -> Result<()> {
+    if existing.is_some() || new.is_some() {
+        anyhow::bail!(
+            "--password-fd and --new-password-fd are supported only on Unix. \
+             Omit them and enter the password at the prompt."
+        );
+    }
+    Ok(())
+}
+
+/// Read one password from an inherited descriptor and close it. The bytes are
+/// treated exactly like those of a password file.
+#[cfg(unix)]
+fn read_password_fd(fd: i32, flag: &str) -> Result<Zeroizing<Vec<u8>>> {
+    use std::io::{IsTerminal, Read};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::fs::PermissionsExt;
+
+    if fd == 1 || fd == 2 {
+        anyhow::bail!("{flag} {fd}: standard output and standard error cannot supply a password");
+    }
+    // SAFETY: the caller named this descriptor as the password source, and
+    // nothing else in this process uses it: this runs at startup, and
+    // descriptors 1 and 2 are refused. If it is not open, the file is
+    // forgotten below instead of closed.
+    let file = unsafe { std::fs::File::from_raw_fd(fd) };
+    let Ok(metadata) = file.metadata() else {
+        std::mem::forget(file);
+        anyhow::bail!("{flag} {fd} is not an open file descriptor");
+    };
+    let password = (|| {
+        if file.is_terminal() {
+            anyhow::bail!("{flag} {fd} is a terminal. Omit the flag to be prompted without echo.");
+        }
+        // Sized up front, so no unzeroized copy is left behind by a reallocation.
+        let mut bytes = Zeroizing::new(Vec::with_capacity(MAX_FD_PASSWORD_LEN + 1));
+        (&file)
+            .take(MAX_FD_PASSWORD_LEN as u64 + 1)
+            .read_to_end(&mut bytes)
+            .with_context(|| format!("Failed to read {flag} {fd}"))?;
+        if bytes.len() > MAX_FD_PASSWORD_LEN {
+            anyhow::bail!("{flag} {fd} supplied more than {MAX_FD_PASSWORD_LEN} bytes");
+        }
+        // Only a regular file has permissions that say who else can read it.
+        let mode = if metadata.is_file() {
+            metadata.permissions().mode()
+        } else {
+            0o600
+        };
+        password_from_file_bytes(bytes, mode, flag)
+    })();
+    if fd == 0 {
+        // Closing standard input would let the next open() take descriptor 0.
+        std::mem::forget(file);
+    }
+    password
 }
 
 #[cfg(unix)]
@@ -76,7 +196,7 @@ fn read_password_file(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     let mut bytes = Zeroizing::new(Vec::with_capacity(capacity));
     file.read_to_end(&mut bytes)
         .context("Failed to read --password-file")?;
-    password_from_file_bytes(bytes, metadata.permissions().mode())
+    password_from_file_bytes(bytes, metadata.permissions().mode(), "--password-file")
 }
 
 #[cfg(not(unix))]
@@ -87,16 +207,17 @@ fn read_password_file(_path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     )
 }
 
-/// Validate a password file's mode and contents. Strips exactly one trailing
-/// `\n` or `\r\n` and nothing else.
+/// Validate the mode and contents of a password file, or of a descriptor
+/// given by `flag`. Strips exactly one trailing `\n` or `\r\n` and nothing else.
 #[cfg(unix)]
 fn password_from_file_bytes(
     mut bytes: Zeroizing<Vec<u8>>,
     mode: u32,
+    flag: &str,
 ) -> Result<Zeroizing<Vec<u8>>> {
     if mode & 0o077 != 0 {
         anyhow::bail!(
-            "--password-file is accessible by group or others (mode {:03o}). \
+            "{flag} is accessible by group or others (mode {:03o}). \
              Run `chmod 600` on it and try again.",
             mode & 0o777
         );
@@ -111,7 +232,7 @@ fn password_from_file_bytes(
     let len = bytes.len() - strip;
     bytes.truncate(len);
     if bytes.is_empty() {
-        anyhow::bail!("--password-file is empty");
+        anyhow::bail!("{flag} is empty");
     }
     Ok(bytes)
 }
@@ -222,7 +343,7 @@ mod tests {
 
     #[cfg(unix)]
     fn from_file(bytes: &[u8], mode: u32) -> Result<Zeroizing<Vec<u8>>> {
-        password_from_file_bytes(Zeroizing::new(bytes.to_vec()), mode)
+        password_from_file_bytes(Zeroizing::new(bytes.to_vec()), mode, "--password-file")
     }
 
     #[cfg(unix)]
@@ -259,6 +380,119 @@ mod tests {
         assert!(err.contains("644"), "{err}");
         assert!(!err.contains("hunter22"), "{err}");
         assert!(from_file(b"hunter22", 0o610).is_err());
+    }
+
+    /// A descriptor whose reader gets `chunks`, one write each with a pause
+    /// in between, and then end of input.
+    #[cfg(unix)]
+    fn pipe_fd(chunks: &[&[u8]]) -> i32 {
+        use std::io::Write;
+        use std::os::fd::IntoRawFd;
+
+        let (reader, mut writer) = std::io::pipe().unwrap();
+        let chunks: Vec<Vec<u8>> = chunks.iter().map(|chunk| chunk.to_vec()).collect();
+        std::thread::spawn(move || {
+            for (i, chunk) in chunks.iter().enumerate() {
+                if i > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                // The reader may stop early (oversize input).
+                if writer.write_all(chunk).is_err() {
+                    break;
+                }
+            }
+        });
+        reader.into_raw_fd()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn password_fd_reads_a_pipe_like_a_password_file() {
+        let read = |bytes: &[u8]| read_password_fd(pipe_fd(&[bytes]), "--password-fd");
+        assert_eq!(read(b"hunter22\n").unwrap().as_slice(), b"hunter22");
+        assert_eq!(read(b"hunter22\r\n").unwrap().as_slice(), b"hunter22");
+        assert_eq!(read(b"hunter22\n\n").unwrap().as_slice(), b"hunter22\n");
+        assert_eq!(read(b" hunter22 ").unwrap().as_slice(), b" hunter22 ");
+        assert_eq!(
+            read(b"\xff\xfehunter\n").unwrap().as_slice(),
+            b"\xff\xfehunter"
+        );
+        for bytes in [&b""[..], b"\n", b"\r\n"] {
+            let err = read(bytes).unwrap_err().to_string();
+            assert!(err.contains("--password-fd is empty"), "{err}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn password_fd_joins_partial_reads() {
+        let fd = pipe_fd(&[b"hun", b"ter", b"22\n"]);
+        assert_eq!(
+            read_password_fd(fd, "--password-fd").unwrap().as_slice(),
+            b"hunter22"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn password_fd_refuses_oversize_input_instead_of_truncating() {
+        let at_limit = vec![b'a'; MAX_FD_PASSWORD_LEN];
+        let fd = pipe_fd(&[&at_limit]);
+        assert_eq!(
+            read_password_fd(fd, "--new-password-fd").unwrap().len(),
+            MAX_FD_PASSWORD_LEN
+        );
+
+        let over = vec![b'a'; MAX_FD_PASSWORD_LEN + 1];
+        let err = read_password_fd(pipe_fd(&[&over]), "--new-password-fd")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("more than"), "{err}");
+        assert!(!err.contains("aaaa"), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn password_fd_refuses_output_and_closed_descriptors() {
+        for fd in [1, 2] {
+            let err = read_password_fd(fd, "--password-fd").unwrap_err();
+            assert!(err.to_string().contains("cannot supply"), "{err}");
+        }
+        let err = read_password_fd(i32::MAX, "--password-fd").unwrap_err();
+        assert!(err.to_string().contains("not an open"), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn password_fd_checks_the_mode_of_a_regular_file() {
+        use std::os::fd::IntoRawFd;
+        use std::os::unix::fs::PermissionsExt;
+
+        let path = scratch_path("password-fd-mode");
+        std::fs::write(&path, "hunter22\n").unwrap();
+        let open = |mode| {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            std::fs::File::open(&path).unwrap().into_raw_fd()
+        };
+        let err = read_password_fd(open(0o644), "--password-fd")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("--password-fd is accessible"), "{err}");
+        assert_eq!(
+            read_password_fd(open(0o600), "--password-fd")
+                .unwrap()
+                .as_slice(),
+            b"hunter22"
+        );
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_two_fd_flags_must_differ() {
+        // Refused before anything is read, so descriptor 0 is left alone.
+        let err = read_fd_passwords(Some(0), Some(0)).unwrap_err();
+        assert!(err.to_string().contains("different descriptors"), "{err}");
     }
 
     #[cfg(unix)]

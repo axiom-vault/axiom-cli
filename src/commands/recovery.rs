@@ -2,8 +2,8 @@
 use crate::cli::{ConflictStrategyArg, KdfStrength, RaidModeArg, SyncModeArg};
 use crate::conversions::{conflict_strategy_from, sync_mode_from};
 use crate::password::{
-    display_recovery_words, kdf_params_from, may_print_recovery_words, prompt_password,
-    validate_password_strength, vault_password,
+    display_recovery_words, kdf_params_from, may_print_recovery_words, new_password,
+    prompt_password, validate_password_strength, vault_password,
 };
 use anyhow::{Context, Result};
 use axiomvault_common::{VaultId, VaultPath};
@@ -29,12 +29,11 @@ pub(crate) async fn cmd_change_password(path: &Path) -> Result<()> {
     info!("Changing vault password");
 
     let old_password = vault_password("Enter current password: ")?;
-    let new_password = prompt_password("Enter new password: ")?;
-    let confirm = prompt_password("Confirm new password: ")?;
-
-    if new_password != confirm {
-        anyhow::bail!("New passwords do not match");
-    }
+    let new_password = new_password(
+        "Enter new password: ",
+        "Confirm new password: ",
+        "New passwords do not match",
+    )?;
 
     validate_password_strength(&new_password)?;
 

@@ -62,9 +62,20 @@ pub(crate) struct Cli {
     /// Read the password that opens an existing vault from PATH instead of
     /// prompting. PATH must be a regular file with no group or other
     /// permissions (`chmod 600`); one trailing newline is stripped. Unix only.
-    /// New passwords (vault create, password change and reset) are always prompted.
+    /// New passwords are prompted, or read with --new-password-fd where offered.
     #[arg(long, global = true, value_name = "PATH")]
     pub(crate) password_file: Option<PathBuf>,
+    /// Read the password that opens an existing vault from the inherited
+    /// file descriptor FD (0 is standard input) instead of prompting. Read to
+    /// end of input; one trailing newline is stripped. Unix only.
+    #[arg(
+        long,
+        global = true,
+        value_name = "FD",
+        conflicts_with = "password_file",
+        value_parser = clap::value_parser!(i32).range(0..)
+    )]
+    pub(crate) password_fd: Option<i32>,
     #[command(subcommand)]
     pub(crate) command: Commands,
 }
@@ -154,6 +165,11 @@ pub(crate) enum VaultCommands {
         /// printing it. An existing file is never overwritten.
         #[arg(long, value_name = "FILE")]
         recovery_out: Option<PathBuf>,
+        /// Read the new vault's password from the inherited file descriptor
+        /// FD (0 is standard input) instead of prompting twice. Read to end
+        /// of input; one trailing newline is stripped. Unix only.
+        #[arg(long, value_name = "FD", value_parser = clap::value_parser!(i32).range(0..))]
+        new_password_fd: Option<i32>,
     },
     /// Open an existing vault and start interactive session.
     Open {
@@ -255,6 +271,11 @@ pub(crate) enum PasswordCommands {
         /// Path to the vault.
         #[arg(short, long)]
         path: PathBuf,
+        /// Read the new password from the inherited file descriptor FD (0 is
+        /// standard input) instead of prompting twice. Read to end of input;
+        /// one trailing newline is stripped. Unix only.
+        #[arg(long, value_name = "FD", value_parser = clap::value_parser!(i32).range(0..))]
+        new_password_fd: Option<i32>,
     },
     /// Reset vault password using recovery key words.
     Reset {
@@ -588,7 +609,7 @@ pub(crate) enum MountCommands {
         source: FuseSource,
         /// Ask for the password with KDE's kdialog (Linux desktop only).
         /// The password is never saved; cancellation suppresses service restart.
-        #[arg(long, conflicts_with = "password_file")]
+        #[arg(long, conflicts_with_all = ["password_file", "password_fd"])]
         gui_password: bool,
         /// Directory where the vault should be mounted.
         #[arg(value_name = "MOUNT_POINT")]
@@ -608,6 +629,135 @@ pub(crate) enum MountCommands {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn password_fd_flags_parse_only_where_they_apply() {
+        for args in [
+            vec![
+                "axiom",
+                "--password-fd",
+                "0",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+            ],
+            vec![
+                "axiom",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+                "--password-fd",
+                "3",
+            ],
+            vec![
+                "axiom",
+                "vault",
+                "create",
+                "--name",
+                "n",
+                "--path",
+                "/v",
+                "--new-password-fd",
+                "0",
+            ],
+            vec![
+                "axiom",
+                "password",
+                "change",
+                "--path",
+                "/v",
+                "--password-fd",
+                "0",
+                "--new-password-fd",
+                "3",
+            ],
+        ] {
+            assert!(Cli::try_parse_from(&args).is_ok(), "{args:?}");
+        }
+        for args in [
+            // One source for the existing password.
+            vec![
+                "axiom",
+                "--password-fd",
+                "0",
+                "--password-file",
+                "/f",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+            ],
+            vec![
+                "axiom",
+                "--password-fd",
+                "-1",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+            ],
+            vec![
+                "axiom",
+                "--password-fd",
+                "x",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+            ],
+            // New passwords for a reset and for cloud vaults stay interactive.
+            vec![
+                "axiom",
+                "password",
+                "reset",
+                "--path",
+                "/v",
+                "--new-password-fd",
+                "0",
+            ],
+            vec![
+                "axiom",
+                "vault",
+                "open",
+                "--path",
+                "/v",
+                "--new-password-fd",
+                "0",
+            ],
+            vec![
+                "axiom",
+                "--new-password-fd",
+                "0",
+                "vault",
+                "create",
+                "--name",
+                "n",
+                "--path",
+                "/v",
+            ],
+        ] {
+            assert!(Cli::try_parse_from(&args).is_err(), "{args:?}");
+        }
+    }
+
+    #[cfg(feature = "fuse")]
+    #[test]
+    fn fuse_gui_password_conflicts_with_password_fd() {
+        let args = [
+            "axiom",
+            "mount",
+            "fuse",
+            "--path",
+            "/fixture",
+            "--gui-password",
+            "--password-fd",
+            "0",
+            "/mount",
+        ];
+        assert!(Cli::try_parse_from(args).is_err());
+    }
 
     #[cfg(feature = "fuse")]
     #[test]

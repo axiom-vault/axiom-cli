@@ -3,7 +3,7 @@ use crate::cli::{ConflictStrategyArg, KdfStrength, RaidModeArg, SyncModeArg};
 use crate::conversions::{conflict_strategy_from, sync_mode_from};
 use crate::password::{
     check_recovery_out, display_recovery_words, kdf_params_from, may_print_recovery_words,
-    prompt_password, validate_password_strength, vault_password, write_recovery_words,
+    new_password, validate_password_strength, vault_password, write_recovery_words,
 };
 use anyhow::{Context, Result};
 use axiomvault_common::{VaultId, VaultPath};
@@ -131,12 +131,11 @@ pub(crate) async fn cmd_create(
 
     let kdf_params = kdf_params_from(strength);
 
-    let password = prompt_password("Enter password: ")?;
-    let confirm = prompt_password("Confirm password: ")?;
-
-    if password != confirm {
-        anyhow::bail!("Passwords do not match");
-    }
+    let password = new_password(
+        "Enter password: ",
+        "Confirm password: ",
+        "Passwords do not match",
+    )?;
 
     validate_password_strength(&password)?;
 
