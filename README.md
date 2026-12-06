@@ -135,7 +135,7 @@ axiom password change --path ~/my-vault --password-fd 0 --new-password-fd 3 \
 - `--password-fd <FD>` is global and supplies the password that opens an existing vault. `--new-password-fd <FD>` exists only on `vault create` and `password change`.
 - The descriptor is read to the end of input, so the writer must close it; until then the command waits. The bytes are treated like a password file: exactly one trailing `\n` or `\r\n` is stripped, and an empty password is refused. More than 64 KiB is refused, not truncated.
 - A new password from a descriptor is not asked for twice, so a typo is not caught. Keep the recovery key from `--recovery-out`.
-- The descriptors are read and closed when the command starts, before it starts any other program. Standard input (descriptor 0) is read to the end but stays open.
+- The descriptors are read and closed when the command starts, before it starts any other program. Standard input (descriptor 0) is read to the end and then replaced with `/dev/null`, so no later program started by the command can read the password source again.
 - Refused: a terminal (omit the flag to be prompted without echo), descriptors 1 and 2, a descriptor that is not open, the same descriptor for both flags, and a regular file that group or others can read.
 - `--password-fd` cannot be combined with `--password-file` or `mount fuse --gui-password`, and `axiom agent` accepts neither.
 - Do not put the password itself on the command line, as in `echo 'secret' | axiom ...`: it ends up in the shell history and, for a moment, in the process list. Feed the descriptor from a program that already holds the secret.
