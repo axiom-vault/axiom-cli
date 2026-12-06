@@ -77,7 +77,7 @@ axiom hardware-key status --path ~/my-vault
 axiom hardware-key test --path ~/my-vault
 axiom hardware-key open --path ~/my-vault
 
-# Mount as a filesystem (when built with --features fuse)
+# Mount as a filesystem (Linux release binaries, or a source build with --features fuse)
 mkdir -p ~/my-vault-mount
 axiom mount fuse --path ~/my-vault ~/my-vault-mount
 ```
@@ -214,7 +214,9 @@ axiom sync configure --vault-path ~/my-vault --mode periodic --interval 300
 
 ### FUSE mount
 
-Build with `--features fuse`.
+The Linux release binaries and the `.deb` and `.rpm` packages include `mount fuse`.
+The macOS release binaries, and so the Homebrew formula on macOS, do not, because a macOS binary with FUSE support links against macFUSE and would depend on it being installed; on macOS, build from source with `--features fuse`.
+A source build includes it only with `--features fuse`.
 On Linux the mount is done in pure Rust: building, including cross-compiling (`cross build --release --target aarch64-unknown-linux-gnu --features fuse --bin axiom`), needs no `libfuse3-dev`, and at runtime only the `fusermount3` binary is needed (package `fuse3` on Debian, Ubuntu and Fedora).
 On macOS, building and mounting need macFUSE.
 
@@ -339,7 +341,7 @@ before retrying an atomic save.
 | `raid configure` | Configure RAID mode |
 | `mount webdav` | Serve the vault over WebDAV |
 | `mount list [--json]` | List your running `mount webdav` servers (listening address or `starting`) and, on Linux, FUSE mounts (Linux, macOS) |
-| `mount fuse` | Mount vault as a FUSE filesystem (requires `--features fuse`) |
+| `mount fuse` | Mount vault as a FUSE filesystem (Linux release binaries; source builds need `--features fuse`) |
 | `agent serve\|unlock\|lock\|status` | Run and control the key-holding agent for `axiom-mcp` (Unix only) |
 
 **KDF strength levels:**
