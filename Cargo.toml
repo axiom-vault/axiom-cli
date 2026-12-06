@@ -23,6 +23,8 @@ AxiomVault CLI encrypts your files locally before they touch any cloud service. 
 A zero-knowledge, client-side encrypted vault with Google Drive sync support.\
 """
 depends = "$auto"
+# `mount fuse` runs fusermount3; everything else works without it.
+recommends = "fuse3"
 section = "utils"
 priority = "optional"
 assets = [
@@ -36,6 +38,10 @@ assets = [
     { source = "dist/axiom", dest = "/usr/bin/axiom", mode = "0755" },
     { source = "README.md", dest = "/usr/share/doc/axiom/README.md", mode = "0644" },
 ]
+
+# `mount fuse` runs fusermount3; everything else works without it.
+[package.metadata.generate-rpm.recommends]
+fuse3 = "*"
 
 [features]
 default = []

@@ -5,7 +5,7 @@
 - Never open, unlock, list or read a real vault or its password, credentials, recovery words or contents as an agent. Use only synthetic fixtures; the human performs any real-vault password entry privately, without agent observation.
 - Use explicit throwaway vault/token/recovery paths in tests; discovery commands and default credential paths can touch the user's state.
 - The package is `axiomvault-cli`, but the executable is `axiom` (`Cargo.toml`); build with `cargo build --release` and use `target/release/axiom`.
-- FUSE is opt-in (`--features fuse`); default builds omit `mount fuse`. Linux builds use pure Rust and need `fusermount3` at runtime; macOS needs macFUSE (README).
+- FUSE is opt-in (`--features fuse`); default builds omit `mount fuse`. The release workflows enable it for the Linux targets only. Linux builds use pure Rust and need `fusermount3` at runtime; macOS needs macFUSE (README).
 - All axiom-core Git dependencies and lockfile entries must use one exact revision; `scripts/check_core_revisions.py` enforces this to prevent mixed core versions.
 - For an intentional integration checkout, `python3 scripts/use_local_core.py ../axiom-core Cargo.toml` rewrites core dependencies to paths. Record the tested checkout and do not commit these temporary rewrites as release pins.
 - Keep argument parsing in `src/cli.rs`, routing in `src/dispatch.rs`, and command behavior in `src/commands/`; this is the existing command structure.
