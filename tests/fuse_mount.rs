@@ -169,11 +169,14 @@ fn second_signal_forces_a_busy_unmount() {
     send("TERM", &child);
     // Past the few seconds in which the unmount itself waits.
     std::thread::sleep(Duration::from_secs(8));
-    assert!(child.try_wait().unwrap().is_none(), "exited while in use");
-    send("TERM", &child);
+    let waiting = child.try_wait().unwrap().is_none();
+    if waiting {
+        send("TERM", &child);
+    }
     let status = exit_within(&mut child, Duration::from_secs(15));
     holder.kill().unwrap();
     holder.wait().unwrap();
+    assert!(waiting, "exited while in use");
 
     let mut log = String::new();
     stdout.read_to_string(&mut log).unwrap();

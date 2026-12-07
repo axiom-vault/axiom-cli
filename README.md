@@ -277,7 +277,10 @@ Existing token files are left untouched by this setup authentication step.
 It is linked from KDE Places and GTK bookmarks. A systemd user template starts
 at `graphical-session.target`, retries unexpected exits/external unmounts after
 15 seconds, and stops with the graphical session. Explicit service stop suppresses
-restart. The installer preserves the old binary as `axiom.bak`, archives any older
+restart. A stop while a program still uses the mount takes up to about 40 seconds
+(see `mount fuse` above); the unit allows 50 before systemd kills the process.
+A unit file installed by an earlier version allows only 30 until the integration
+is installed again. The installer preserves the old binary as `axiom.bak`, archives any older
 backup, and records preimages/hashes under `~/.local/state/axiomvault/`.
 
 Baloo's indexing roots are checked, and mounts within those roots receive an

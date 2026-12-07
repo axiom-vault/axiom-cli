@@ -237,7 +237,7 @@ ExecStart="{executable}" run %i
 Restart=always
 RestartSec=15
 RestartPreventExitStatus=77 78
-TimeoutStopSec=30
+TimeoutStopSec=50
 UMask=0077
 LimitCORE=0
 
