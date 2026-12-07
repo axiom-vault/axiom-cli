@@ -1,4 +1,5 @@
 """Desktop integration uses only owned temporary state, never the user's profile."""
+import re
 import importlib.util
 import tempfile
 import unittest
@@ -117,6 +118,13 @@ class DesktopTests(unittest.TestCase):
             "mount_point": "/fixture/mount",
         }, Path("/fixture/axiom"))
         self.assertEqual(command, ["/fixture/axiom", "mount", "fuse", "--folder-id", "synthetic-folder", "--tokens", "/fixture/tokens.json", "--gui-password", "/fixture/mount"])
+
+    def test_unit_stop_timeout_outlasts_the_busy_unmount(self):
+        # A busy mount is cut off after about 5 s in the FUSE library, a 30 s
+        # wait and up to 5 s for the session to end; systemd must not kill
+        # the process before that, or the vault keys are not wiped.
+        timeout = re.search(r"^TimeoutStopSec=(\d+)$", self.desktop.unit_text("/synthetic/helper"), re.M)
+        self.assertGreater(int(timeout.group(1)), 5 + 30 + 5)
 
     def test_profile_name_rejects_unit_and_path_injection(self):
         for bad in ["../desktop", "desktop.service", "x%h", "x\nRestart=no", ""]:

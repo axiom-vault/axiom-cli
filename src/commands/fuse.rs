@@ -164,9 +164,23 @@ pub(crate) async fn cmd_mount(
     }
     // Unmounting joins the FUSE thread, which drops the vault session; keep
     // that blocking work off the async workers.
-    tokio::task::spawn_blocking(move || handle.unmount())
-        .await
-        .context("Failed to unmount vault")?;
+    let force = handle.force_flag();
+    let mut unmount = tokio::task::spawn_blocking(move || handle.unmount());
+    let released = loop {
+        // A second stop signal ends the wait for a mount that is still in use.
+        tokio::select! {
+            res = &mut unmount => break res.context("Failed to unmount vault")?,
+            _ = sigint.recv() => {}
+            _ = sigterm.recv() => {}
+            _ = sighup.recv() => {}
+        }
+        force.store(true, std::sync::atomic::Ordering::SeqCst);
+    };
+    if !released {
+        anyhow::bail!(
+            "The mount is still in use and could not be cut off; the vault stays unlocked until this process exits"
+        );
+    }
     Ok(())
 }
 

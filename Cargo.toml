@@ -48,14 +48,14 @@ default = []
 fuse = ["dep:axiomvault-fuse", "axiomvault-fuse/fuse"]
 
 [dependencies]
-axiomvault-app = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-common = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-crypto = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-storage = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-vault = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-sync = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-webdav = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
-axiomvault-fuse = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494", optional = true }
+axiomvault-app = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-common = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-crypto = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-storage = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-vault = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-sync = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-webdav = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
+axiomvault-fuse = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 clap = { version = "4.6", features = ["derive"] }
@@ -73,5 +73,5 @@ zeroize = { version = "1.7", features = ["derive"] }
 getrandom = "0.4"
 
 [target.'cfg(unix)'.dependencies]
-axiomvault-agent = { git = "https://github.com/axiom-vault/axiom-core", rev = "d2e00b95ef36033426405d5c0ea0ca28c1b4d494" }
+axiomvault-agent = { git = "https://github.com/axiom-vault/axiom-core", rev = "2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c" }
 rustix = { version = "1.1.6", features = ["fs", "stdio"] }

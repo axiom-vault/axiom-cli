@@ -220,7 +220,10 @@ A source build includes it only with `--features fuse`.
 On Linux the mount is done in pure Rust: building, including cross-compiling (`cross build --release --target aarch64-unknown-linux-gnu --features fuse --bin axiom`), needs no `libfuse3-dev`, and at runtime only the `fusermount3` binary is needed (package `fuse3` on Debian, Ubuntu and Fedora).
 On macOS, building and mounting need macFUSE.
 
-`axiom mount fuse` runs in the foreground until you stop it with Ctrl+C.
+`axiom mount fuse` runs in the foreground until you stop it with Ctrl+C. If a program
+still uses the mount, it waits up to 30 seconds and names the programs it can
+identify; after that, or when you press Ctrl+C again, it cuts the mount off so
+that the vault is locked, and those programs get errors.
 To keep it running, start it with `&`, in a terminal multiplexer such as tmux, or as a systemd unit.
 
 Google Drive vaults use the existing OAuth token file and credential resolver:
@@ -274,7 +277,10 @@ Existing token files are left untouched by this setup authentication step.
 It is linked from KDE Places and GTK bookmarks. A systemd user template starts
 at `graphical-session.target`, retries unexpected exits/external unmounts after
 15 seconds, and stops with the graphical session. Explicit service stop suppresses
-restart. The installer preserves the old binary as `axiom.bak`, archives any older
+restart. A stop while a program still uses the mount takes up to about 40 seconds
+(see `mount fuse` above); the unit allows 50 before systemd kills the process.
+A unit file installed by an earlier version allows only 30 until the integration
+is installed again. The installer preserves the old binary as `axiom.bak`, archives any older
 backup, and records preimages/hashes under `~/.local/state/axiomvault/`.
 
 Baloo's indexing roots are checked, and mounts within those roots receive an

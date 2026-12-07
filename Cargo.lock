@@ -164,7 +164,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-agent"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "anyhow",
  "axiomvault-app",
@@ -182,7 +182,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-app"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "async-trait",
  "axiomvault-common",
@@ -236,7 +236,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-common"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "serde",
  "serde_json",
@@ -248,7 +248,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-crypto"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "argon2",
  "axiomvault-common",
@@ -267,7 +267,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-fuse"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -290,7 +290,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-storage"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "async-trait",
  "axiomvault-common",
@@ -317,7 +317,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-sync"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "async-trait",
  "axiomvault-common",
@@ -337,7 +337,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-vault"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "async-trait",
  "axiomvault-common",
@@ -363,7 +363,7 @@ dependencies = [
 [[package]]
 name = "axiomvault-webdav"
 version = "0.1.0"
-source = "git+https://github.com/axiom-vault/axiom-core?rev=d2e00b95ef36033426405d5c0ea0ca28c1b4d494#d2e00b95ef36033426405d5c0ea0ca28c1b4d494"
+source = "git+https://github.com/axiom-vault/axiom-core?rev=2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c#2dd2ea3b567d867f13d2b91d8f83d7fa9b9f9f8c"
 dependencies = [
  "axiomvault-common",
  "axiomvault-vault",
@@ -862,9 +862,9 @@ checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "fuser"
-version = "0.18.0"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b82b6597d216503555ead6b358f341ef748869bf5c6fbae6a0cb9dd231baecfd"
+checksum = "94a147f6d231dc1eddfe6e2ad35d6c3676a5bd6776d3975c8703ea4679f90cc3"
 dependencies = [
  "bitflags 2.13.2",
  "libc",
@@ -1453,9 +1453,9 @@ dependencies = [
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.39.1"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a5f01b87b92705d07b433c06f96cbc764637d81a0bffb5734ce17cf0f9a2b3"
+checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "cc",
  "pkg-config",
@@ -2132,9 +2132,9 @@ dependencies = [
 
 [[package]]
 name = "rusqlite"
-version = "0.41.1"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da9bba6f3506135e120a6586df05be18b48d18896600646a4bec8f993d91a594"
+checksum = "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba"
 dependencies = [
  "bitflags 2.13.2",
  "fallible-iterator",
