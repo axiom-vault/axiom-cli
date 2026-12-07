@@ -75,6 +75,20 @@ pub(crate) fn vault_password(prompt: &str) -> Result<Zeroizing<Vec<u8>>> {
     }
 }
 
+/// Wipes the passwords read from descriptors when dropped, so one that no
+/// command took does not stay in memory until the process exits.
+pub(crate) struct FdPasswordWipe;
+
+impl Drop for FdPasswordWipe {
+    fn drop(&mut self) {
+        for slot in [&FD_PASSWORD, &FD_NEW_PASSWORD] {
+            if let Some(slot) = slot.get() {
+                slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+            }
+        }
+    }
+}
+
 /// The new password for `vault create` and `password change`: taken from
 /// `--new-password-fd` when it was given, otherwise prompted twice. There is no
 /// confirmation for a descriptor; the caller still checks the strength.
@@ -165,8 +179,15 @@ fn read_password_fd(fd: i32, flag: &str) -> Result<Zeroizing<Vec<u8>>> {
         password_from_file_bytes(bytes, mode, flag)
     })();
     if fd == 0 {
-        // Closing standard input would let the next open() take descriptor 0.
+        // Closing standard input would let the next open() take descriptor 0,
+        // and leaving it would let a child process inherit the password
+        // source, which it could read again if it is a file. Point it at
+        // /dev/null instead; `file` must then not close that descriptor.
         std::mem::forget(file);
+        let null = std::fs::File::open("/dev/null")
+            .context("Failed to open /dev/null to replace standard input")?;
+        rustix::stdio::dup2_stdin(&null)
+            .context("Failed to replace standard input with /dev/null")?;
     }
     password
 }
@@ -485,6 +506,15 @@ mod tests {
             b"hunter22"
         );
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn unused_fd_passwords_are_wiped_at_the_end() {
+        let _ = FD_PASSWORD.set(Mutex::new(None));
+        let slot = FD_PASSWORD.get().unwrap();
+        *slot.lock().unwrap() = Some(Zeroizing::new(b"hunter22".to_vec()));
+        drop(FdPasswordWipe);
+        assert!(slot.lock().unwrap().is_none());
     }
 
     #[cfg(unix)]

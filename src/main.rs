@@ -31,6 +31,7 @@ fn main() -> Result<()> {
     }
     // Read before the runtime or any child process exists, so the descriptors
     // are closed again before anything else could inherit them.
+    let fd_password_wipe = password::FdPasswordWipe;
     password::read_fd_passwords(cli.password_fd, new_password_fd(&cli.command))?;
     #[cfg(feature = "fuse")]
     let gui_mount = matches!(
@@ -61,6 +62,8 @@ fn main() -> Result<()> {
         .build()?
         .block_on(dispatch::dispatch(cli))
         .map_err(legacy_config_guidance);
+    // Explicitly, because the exits below skip destructors.
+    drop(fd_password_wipe);
     #[cfg(feature = "fuse")]
     if result
         .as_ref()

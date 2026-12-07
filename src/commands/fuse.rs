@@ -128,24 +128,25 @@ pub(crate) async fn cmd_mount(
     };
     drop(password);
 
+    // Install the handlers before mounting: a signal that arrived between the
+    // mount and a later installation would kill the process without unmounting.
+    let mut sigint = signal(SignalKind::interrupt()).context("Failed to install SIGINT handler")?;
+    let mut sigterm =
+        signal(SignalKind::terminate()).context("Failed to install SIGTERM handler")?;
+    let mut sighup = signal(SignalKind::hangup()).context("Failed to install SIGHUP handler")?;
+
     let handle = mount::mount(session, mount_point, options, Handle::current())
         .context("Failed to mount vault")?;
 
     println!("Vault mounted at {}", handle.mount_point().display());
     println!("Press Ctrl+C to unmount.");
 
-    let mut sigterm =
-        signal(SignalKind::terminate()).context("Failed to install SIGTERM handler")?;
-    let mut sighup = signal(SignalKind::hangup()).context("Failed to install SIGHUP handler")?;
     // fuser offers no async notification when the session ends, so poll for an
     // external unmount (`fusermount3 -u`).
     let mut poll = tokio::time::interval(Duration::from_millis(200));
     loop {
         tokio::select! {
-            res = tokio::signal::ctrl_c() => {
-                res.context("Failed to wait for Ctrl+C")?;
-                break;
-            }
+            _ = sigint.recv() => break,
             _ = sigterm.recv() => break,
             _ = sighup.recv() => break,
             _ = poll.tick() => {
